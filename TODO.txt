@@ -1,6 +1,0 @@
-CyoHash v2.7.0 follow-up
-======================
-- Complete the disposable-machine install/upgrade/uninstall checks in
-  install/BUILD_INSTALLER_v2.7.0.txt.
-- Validate small-screen and mixed-DPI dialog layouts.
-- Speed up hashing of large or multi-segmented files.
