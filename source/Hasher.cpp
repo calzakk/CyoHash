@@ -263,3 +263,22 @@ void CRC32Hasher::Stop()
     sprintf_s( str, "%08X", m_crc );
     m_strHash = str;
 }
+
+std::shared_ptr<IHasher> CreateHasher(LPCWSTR algorithm)
+{
+    if (_wcsicmp(algorithm, L"MD5") == 0)
+        return std::make_shared<MD5Hasher>();
+    if (_wcsicmp(algorithm, L"SHA1") == 0)
+        return std::make_shared<SHAHasher>(sha1hash, true);
+    if (_wcsicmp(algorithm, L"SHA1-BASE32") == 0)
+        return std::make_shared<SHAHasher>(sha1hash, false);
+    if (_wcsicmp(algorithm, L"SHA256") == 0)
+        return std::make_shared<SHAHasher>(sha256hash, true);
+    if (_wcsicmp(algorithm, L"SHA384") == 0)
+        return std::make_shared<SHAHasher>(sha384hash, true);
+    if (_wcsicmp(algorithm, L"SHA512") == 0)
+        return std::make_shared<SHAHasher>(sha512hash, true);
+    if (_wcsicmp(algorithm, L"CRC32") == 0)
+        return std::make_shared<CRC32Hasher>();
+    throw std::runtime_error("Invalid algorithm");
+}

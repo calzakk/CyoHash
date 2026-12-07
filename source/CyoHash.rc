@@ -51,8 +51,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,6,1,0
- PRODUCTVERSION 2,6,1,0
+ FILEVERSION 2,7,0,0
+ PRODUCTVERSION 2,7,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -68,12 +68,12 @@ BEGIN
         BLOCK "080904b0"
         BEGIN
             VALUE "FileDescription", "CyoHash"
-            VALUE "FileVersion", "2.6.1.0"
+            VALUE "FileVersion", "2.7.0.0"
             VALUE "InternalName", "CyoHash.exe"
             VALUE "LegalCopyright", "Copyright (c) Graham Bull. All rights reserved."
             VALUE "OriginalFilename", "CyoHash.exe"
             VALUE "ProductName", "CyoHash"
-            VALUE "ProductVersion", "2.6.1"
+            VALUE "ProductVersion", "2.7.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -90,7 +90,7 @@ END
 
 IDD_CYOHASH2 DIALOGEX 0, 0, 400, 100
 STYLE DS_SETFONT | DS_FIXEDSYS | WS_MINIMIZEBOX | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
-CAPTION "CyoHash v2.6.1"
+CAPTION "CyoHash v2.7.0"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     CONTROL         "",IDC_LIST,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_TABSTOP,6,6,388,88
@@ -98,7 +98,7 @@ END
 
 IDD_CYOHASH DIALOGEX 0, 0, 320, 146
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_MINIMIZEBOX | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "CyoHash v2.6.1"
+CAPTION "CyoHash v2.7.0"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     EDITTEXT        IDC_FILE,6,6,308,12,ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER
@@ -168,7 +168,7 @@ CAPTION "About CyoHash"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     DEFPUSHBUTTON   "OK",IDCANCEL,125,126,50,14
-    LTEXT           "CyoHash - Version 2.6.1",IDC_STATIC,42,12,246,12,SS_CENTERIMAGE
+    LTEXT           "CyoHash - Version 2.7.0",IDC_STATIC,42,12,246,12,SS_CENTERIMAGE
     ICON            IDI_CYOHASH,IDC_STATIC,12,12,20,20
     LTEXT           "Originally created by Graham Bull",IDC_STATIC,42,30,246,12,SS_CENTERIMAGE
     CONTROL         "<a>https://github.com/calzakk/cyohash</a>",IDC_ORIGINALLINK,
@@ -237,11 +237,37 @@ IDI_CYOHASH             ICON                    "CyoHash.ico"
 // Menu
 //
 
+IDD_FOLDER_OPTIONS DIALOGEX 0, 0, 224, 126
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Hash Folder(s)"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Algorithm",IDC_STATIC,10,12,55,10
+    COMBOBOX IDC_ALGORITHM,68,9,144,78,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL "Include subfolders",IDC_FOLDER_RECURSIVE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,31,190,11
+    CONTROL "Include hidden files and folders",IDC_FOLDER_HIDDEN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,46,190,11
+    CONTROL "Include system files and folders",IDC_FOLDER_SYSTEM,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,61,190,11
+    CONTROL "Include zero-byte files",IDC_FOLDER_EMPTY,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,76,190,11
+    DEFPUSHBUTTON "Start",IDOK,106,102,50,14
+    PUSHBUTTON "Cancel",IDCANCEL,162,102,50,14
+END
+
+IDD_FOLDER_DETAILS DIALOGEX 0, 0, 420, 220
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Folder Scan Details"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Skipped entries, errors, and warnings",IDC_STATIC,10,9,395,12
+    EDITTEXT IDC_FOLDER_ISSUES,10,25,400,162,ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON "Close",IDOK,354,197,56,14
+END
+
 IDR_MAINMENU MENU
 BEGIN
     POPUP "&File"
     BEGIN
         MENUITEM "&Hash File(s)...",                 IDC_MENU_HASHFILE
+        MENUITEM "Hash &Folder(s)...",              IDC_MENU_HASHFOLDER
         MENUITEM SEPARATOR
         MENUITEM "Export Hash(es)...",              IDC_MENU_EXPORTHASHES
         MENUITEM "Export Forensic &PDF...",         IDC_MENU_EXPORT_FORENSIC_PDF

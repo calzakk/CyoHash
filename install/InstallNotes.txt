@@ -1,26 +1,12 @@
-CyoHash 2.6.1 - x64
+CyoHash 2.7.0 - x64
 ===================
 
-This installer contains the CyoHash 2.6.1 x64 application and Explorer shell
-extension. It requires 64-bit Windows and administrator privileges.
+This installer includes the CyoHash application and Explorer shell extension.
+Use Explorer's folder context menu or File > Hash Folder(s) to hash folder
+contents, with optional subfolders. Pause or cancel a scan and export
+completed results with the existing hash and forensic PDF export options.
+Use Scan details to review skipped paths and their reasons. The forensic
+PDF combines folder scans and lists skipped entries by scan.
 
-Changes in 2.6.1:
-- Results-table dividers align with their column headings.
-- Results columns and the results window grow to fit file paths and hashes.
-- Hash-detail, file-selection, and forensic metadata dialogs grow with data,
-  within the monitor work area; longer content remains scrollable.
-- Long detail paths can be selected and copied.
-- Executable, About, shell extension, PDF metadata, and installer versions
-  have been updated together.
-
-LICENSE.TXT, README.TXT, and BUILD_NOTES_v2.6.1.txt are installed with the app.
-Close running CyoHash windows before upgrading. If Explorer has the shell
-extension locked, the installer may request a reboot to complete replacement.
-
-For usage, right-click files in Explorer and select a CyoHash algorithm.
-Use the menu bar or context menu to export hashes or forensic PDF reports.
-Double-click a completed result for hash details and validation.
-
-Support: https://github.com/JSPadilla/CyoHashv2
-Original project: https://github.com/calzakk/CyoHash
-Original creator: Graham Bull. Contributor: J.S. Padilla.
+LICENSE.TXT, README.TXT, and BUILD_NOTES_v2.7.0.txt are installed with the app.
+Original CyoHash by Graham Bull. Current development by J.S. Padilla.

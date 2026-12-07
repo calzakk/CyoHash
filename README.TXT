@@ -6,11 +6,11 @@ Original project: https://github.com/calzakk/CyoHash
 Copyright (c) Graham Bull. All rights reserved.
 ===============================================================================
 
-Version 2.6.1.0
+Version 2.7.0.0
 Build date: 5 November 2026
 Original creator: Graham Bull
 Contributor: J.S. Padilla
-Current build notes: BUILD_NOTES_v2.6.1.txt
+Current build notes: BUILD_NOTES_v2.7.0.txt
 
 -------------------------------------------------------------------------------
 1. License
@@ -53,6 +53,18 @@ a hash function from the CyoHash context menu.
 -------------------------------------------------------------------------------
 4. Release Notes
 -------------------------------------------------------------------------------
+
+2.7.0 - Folder hashing
+- Choose folders and an algorithm from File > Hash Folder(s), or use the
+  top-level and recursive Windows Explorer folder commands.
+- Scans record skipped entries, errors, and detectable file changes.
+  Pause or cancel while retaining completed results. Export folder scan
+  settings, totals, and exceptions with the forensic PDF. Scan details
+  lists each skipped path and reason in the app.
+- The PDF includes a combined scan summary, hierarchical source paths,
+  per-scan details for multiple scans, and paginated tables for skipped
+  entries. File totals reconcile as Found minus Processed equals Exceptions.
+- See BUILD_NOTES_v2.7.0.txt for build and test instructions.
 
 2.6.1 - 5 November 2026 build
 - Aligned results-table column dividers with their headings.

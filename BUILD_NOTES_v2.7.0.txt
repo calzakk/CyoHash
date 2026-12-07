@@ -1,0 +1,45 @@
+CyoHash v2.7.0 - Folder Hashing
+===============================
+
+Build source\CyoHash.sln in Visual Studio 2026 using Release | x64 with the
+v145 C++ toolset, ATL, and Windows SDK. The solution builds the x64 application
+and Explorer DLL and the Win32 NSIS helper. See install\BUILD_INSTALLER_v2.7.0.txt.
+
+Start a scan with File > Hash Folder(s), or use either Explorer folder command
+installed by NSIS. The folder dialog offers all seven algorithm choices.
+Hidden entries, system entries, and zero-byte files are included by default.
+Recursive scans traverse ordinary subfolders. Any reparse point encountered
+as a root or an entry is skipped.
+
+CyoHash opens the files for read access. It records enumeration, open, and
+read failures. Detectable size and last-write changes generate a warning.
+The digest covers the bytes read, up to the length measured at open.
+The scan does not acquire a filesystem snapshot.
+
+A single background worker visits files on demand. A bounded queue transfers
+completed results to the results window. Remaining counts discovered files
+only. Pause and cancel take effect at checkpoints between filesystem
+operations and read blocks. Cancel retains completed rows. Open Scan details
+to review skipped paths, errors, and warnings.
+
+The forensic PDF includes a combined summary and source paths in folder
+order. Exports with multiple scans include numbered scan sections in two
+columns. Times use local time with the UTC offset. The hash table starts on
+page one when all hash rows fit. Skips appear in distinct tables by scan,
+with continuation headings when a table needs more than one page. Directory
+totals count the folders enumerated under each selected root, including the
+root itself. Processed files exclude files with exceptions.
+
+With no rows selected, export includes all finished or cancelled scans
+since results were last cleared, even if they produced no hashes. Selecting
+rows limits the export to those results and their associated scans.
+
+The maintainer tested the v2.7.0 changes in Visual Studio before publication
+of the development branch.
+
+From an x64 Native Tools Command Prompt at the repository root, run
+tests\run-folder-tests.cmd "<new scratch directory>" to build and run the
+regression tests. Use a fresh NTFS directory for the junction fixture.
+The test directory retains fixtures, sample PDFs, and build outputs.
+
+See LICENSE.TXT for Graham Bull's original copyright and BSD terms.
