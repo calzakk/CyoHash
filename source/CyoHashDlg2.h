@@ -1,4 +1,4 @@
-//////////////////////////////////////////////////////////////////////
+﻿//////////////////////////////////////////////////////////////////////
 // CyoHashDlg2.h - part of the CyoHash application
 //
 // Copyright (c) Graham Bull. All rights reserved.
@@ -29,6 +29,11 @@
 
 #include "Resource.h"
 #include "Messages.h"
+#include "FolderScan.h"
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 //////////////////////////////////////////////////////////////////////
 
@@ -48,8 +53,14 @@ public:
 BEGIN_MSG_MAP( CyoHashDlg2 )
     MESSAGE_HANDLER( WM_INITDIALOG, OnInitDialog )
     MESSAGE_HANDLER( WM_SIZE, OnSize )
+    MESSAGE_HANDLER( WM_TIMER, OnLayoutTimer )
     MESSAGE_HANDLER( WM_DROPFILES, OnDropFiles )
     MESSAGE_HANDLER( WM_CLOSE, OnClose )
+    MESSAGE_HANDLER( WM_APP + 1, OnPipeRequest )
+    COMMAND_ID_HANDLER( IDC_MENU_HASHFOLDER, OnMenuHashFolder )
+    COMMAND_ID_HANDLER( IDC_FOLDER_PAUSE, OnFolderControl )
+    COMMAND_ID_HANDLER( IDC_FOLDER_CANCEL, OnFolderControl )
+    COMMAND_ID_HANDLER( IDC_FOLDER_DETAILS, OnFolderDetails )
     COMMAND_HANDLER( IDCANCEL, BN_CLICKED, OnClickedCancel )
     // Custom Messages
     MESSAGE_HANDLER( WM_HASHING_STARTED, OnHashingStarted )
@@ -61,6 +72,7 @@ BEGIN_MSG_MAP( CyoHashDlg2 )
     NOTIFY_HANDLER( IDC_LIST, NM_DBLCLK, OnDblClkList )
     NOTIFY_HANDLER( IDC_LIST, NM_RCLICK, OnRClickList )
     NOTIFY_HANDLER( IDC_LIST, LVN_KEYDOWN, OnKeyDownList )
+    NOTIFY_HANDLER( IDC_LIST, NM_CUSTOMDRAW, OnCustomDrawList )
     // Menu Handlers
     COMMAND_HANDLER( IDC_MENU_PAUSE, BN_CLICKED, OnMenuPause )
     COMMAND_HANDLER( IDC_MENU_RESUME, BN_CLICKED, OnMenuResume )
@@ -71,6 +83,9 @@ BEGIN_MSG_MAP( CyoHashDlg2 )
     COMMAND_HANDLER( IDC_MENU_CLEARALL, BN_CLICKED, OnMenuClearAll )
     COMMAND_HANDLER( IDC_MENU_HASHFILE, BN_CLICKED, OnMenuHashFile )
     COMMAND_HANDLER( IDC_MENU_EXPORTHASHES, BN_CLICKED, OnMenuExportHashes )
+    COMMAND_HANDLER( IDC_MENU_EXPORT_FORENSIC_PDF, BN_CLICKED, OnMenuExportForensicPdf )
+    COMMAND_HANDLER( IDC_MENU_SELECT_MATCHING_HASHES, BN_CLICKED, OnMenuSelectMatchingHashes )
+    COMMAND_HANDLER( IDC_MENU_RESET_COLUMNS, BN_CLICKED, OnMenuResetColumns )
     COMMAND_HANDLER( IDC_MENU_ALWAYS_ON_TOP, BN_CLICKED, OnMenuAlwaysOnTop )
     COMMAND_HANDLER( IDC_MENU_ABOUT, BN_CLICKED, OnMenuAbout )
     COMMAND_HANDLER( IDC_MENU_MD5, BN_CLICKED, OnMenuMD5 )
@@ -103,6 +118,7 @@ END_MSG_MAP()
     LRESULT OnDblClkList( int idCtrl, LPNMHDR pnmh, BOOL& bHandled );
     LRESULT OnRClickList( int idCtrl, LPNMHDR pnmh, BOOL& bHandled );
     LRESULT OnKeyDownList( int idCtrl, LPNMHDR pnmh, BOOL& bHandled );
+    LRESULT OnCustomDrawList( int idCtrl, LPNMHDR pnmh, BOOL& bHandled );
     // Menu Handlers
     LRESULT OnMenuPause( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuResume( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
@@ -113,6 +129,9 @@ END_MSG_MAP()
     LRESULT OnMenuClearAll( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuHashFile( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuExportHashes( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
+    LRESULT OnMenuExportForensicPdf( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
+    LRESULT OnMenuSelectMatchingHashes( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
+    LRESULT OnMenuResetColumns( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuAlwaysOnTop( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuAbout( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuMD5( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
@@ -126,6 +145,8 @@ END_MSG_MAP()
     LRESULT OnMenuSortByFile( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuSortByAlgorithm( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
     LRESULT OnMenuSortByHash( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled );
+
+    LRESULT OnLayoutTimer( UINT, WPARAM, LPARAM, BOOL& );
 
     // Operations
     void OnPipeReady();
@@ -146,6 +167,10 @@ private:
         CStringW algorithm;
         CStringW algorithmLong;
         CStringW hash;
+        ULONGLONG fileSize;
+        FILETIME hashStartedUtc;
+        FILETIME hashedUtc;
+        std::shared_ptr<folders::Summary> scan;
         bool splitHash;
         bool paused;
         bool completed;
@@ -180,6 +205,7 @@ private:
     HANDLE m_exitEvent;
     HICON m_hIcon;
     HMENU m_hMenu;
+    HMENU m_hMainMenu;
     CStringW m_pathname;
     CStringW m_algorithm;
     int m_nextKey;
@@ -189,6 +215,26 @@ private:
     CAtlList<CStringW> m_droppedFiles;
     SortBy m_sortBy;
     bool m_alwaysOnTop;
+    int m_columnWidths[3];
+    IntVector m_matchingHighlightKeys;
+
+    std::thread m_scanWorker;
+    std::mutex m_scanMutex;
+    std::condition_variable m_scanChanged;
+    bool m_scanPaused = false, m_scanCancelled = false, m_scanDone = false;
+    std::deque<folders::FileResult> m_scanResults;
+    std::deque<std::pair<CStringW, CStringW>> m_pipeRequests;
+    CStringW m_scanStatus;
+    CWindow m_scanLabel, m_scanPauseButton, m_scanCancelButton, m_scanDetailsButton;
+    std::shared_ptr<folders::Summary> m_scan;
+    std::vector<std::shared_ptr<folders::Summary>> m_finishedScans;
+    bool StartFolderScan(std::vector<std::wstring> roots, LPCWSTR algorithm, bool recursive);
+    void UpdateFolderScan();
+    void StopFolderScan();
+    LRESULT OnMenuHashFolder(WORD, WORD, HWND, BOOL&);
+    LRESULT OnFolderControl(WORD, WORD, HWND, BOOL&);
+    LRESULT OnFolderDetails(WORD, WORD, HWND, BOOL&);
+    LRESULT OnPipeRequest(UINT, WPARAM, LPARAM, BOOL&);
 
     // Implementation
     void ReadLastSettings();
@@ -197,6 +243,12 @@ private:
     void SaveCurrentSettings();
     void WriteIntToRegistry( HKEY hKey, LPCWSTR name, int value );
     void ResizeList();
+    void FitResults();
+    void DrawAlignedGrid(HDC dc);
+    void ResetColumnWidths();
+    CStringW GetDirectoryPath( const CStringW& pathname ) const;
+    bool IsCrossPathDuplicate( int key );
+    bool IsMatchingHighlightKey( int key ) const;
     int GetItemKey( int item );
     int FindItem( int key );
     void ClearSelectedItems();
@@ -209,8 +261,6 @@ private:
     void PipeThread();
     bool BeginHashing( LPCWSTR pathname, LPCWSTR algorithm );
     void BeginHashingFile( LPCWSTR pathname, LPCWSTR algorithm );
-    void CountFilesToHash( const CStringW& path, bool recurse, int& numFiles, int& numFolders );
-    void FindFilesToHash( const CStringW& path, bool recurse, LPCWSTR algorithm );
     void SortList();
     static int CALLBACK StaticCompareFunc( LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort );
     int CompareFunc( LPARAM lParam1, LPARAM lParam2 );
@@ -227,7 +277,8 @@ private:
     void SafeSetThreadHandle( int key, HANDLE thread );
     HashData SafeGetHashData( int key );
     void SafeSetPaused( int key, bool paused );
-    void SafeSetCompleted( int key, IHasher* hasher );
+    void SafeSetStarted( int key );
+    void SafeSetCompleted( int key, IHasher* hasher, ULONGLONG fileSize );
     void SafeSetCancelled( int key );
     void SafeClearAll();
     void SafeJoinAll();

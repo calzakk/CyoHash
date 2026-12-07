@@ -127,3 +127,5 @@ private:
 
     DWORD Reflect( DWORD value, int ch ) const;
 };
+
+std::shared_ptr<IHasher> CreateHasher(LPCWSTR algorithm);

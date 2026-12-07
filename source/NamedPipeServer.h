@@ -47,7 +47,7 @@ public:
 
 private:
     // Constants
-    enum { BufferSize = 4 * 1024 }; //4KB
+    enum { BufferSize = 128 * 1024 }; // Extended-length UTF-16 paths and command
 
     // Types
     struct PipeData

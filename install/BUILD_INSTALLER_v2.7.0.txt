@@ -1,0 +1,23 @@
+CyoHash v2.7.0 - NSIS Installer Build
+====================================
+
+Build source\CyoHash.sln with Visual Studio 2026, v145, ATL, a Windows SDK,
+and the Release | x64 solution configuration.
+
+Required build outputs:
+  source\x64\Release\CyoHash.exe
+  source\ShellExtension\x64\Release\CyoHash.dll
+  install\plugin\Release\CyoHashInstallerPlugin.dll (Win32)
+
+Run MakeNSIS on install\CyoHash.nsi to create CyoHash-v2.7.0-Setup.exe.
+The application and shell extension file versions are 2.7.0.0.
+The installer adds both folder commands in the 64-bit registry view
+under Software\Classes\Directory\shell. Uninstall removes them.
+
+On a Windows test machine, install, inspect both folder commands (under
+Show more options where applicable), and confirm one opens with Include
+subfolders cleared and the other opens with it checked. Check the original
+file context menu, File > Hash Folder(s), and uninstall. Check that a
+folder scan can display skipped paths and export a forensic PDF with the
+correct scan summary and skipped entries. Keep generated setup executables
+as build artifacts.
