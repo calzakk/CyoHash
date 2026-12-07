@@ -19,18 +19,6 @@ Completed rows support matching, sorting, recalculation, and CSV, JSON, or text 
 
 See [build notes](BUILD_NOTES_v2.7.0.txt), [installer instructions](install/BUILD_INSTALLER_v2.7.0.txt), and the previous [v2.6.1 notes](BUILD_NOTES_v2.6.1.txt).
 
-### Features retained from v2.6.0
-
-- The main results window displays the current CyoHash version; hash-detail titles identify the file.
-- Added a conventional menu bar organized under File, Hash, View, and Help while retaining the right-click context menus.
-- Result columns can be manually resized.
-- Column widths are saved per user under `HKCU\Software\CyoHash` and restored on the next launch.
-- `Reset Column Widths` restores the default File, Algorithm, and Hash widths.
-- `Select Matching Hashes` selects all completed rows with the same algorithm + hash value and uses a dedicated highlight distinct from normal Windows selection.
-- Multiple result rows can be selected for export and reporting.
-- The completed-hash detail dialog is modeless, allowing multiple detail windows to remain open simultaneously.
-- The About dialog identifies Graham Bull as the original creator and J.S. Padilla as the current developer.
-
 ### Forensic PDF reporting
 
 CyoHash includes an optional forensic PDF report for one or multiple completed hash results. PDF generation is internal and does not require Microsoft Word, Adobe Acrobat, or another PDF application.
