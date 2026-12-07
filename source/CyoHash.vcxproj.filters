@@ -1,6 +1,11 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="FolderScan.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="FolderScanUi.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClInclude Include="FolderScan.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
     <Filter Include="CyoEncode">
       <UniqueIdentifier>{468f28a0-3feb-4b00-aec5-4a3cd1fec4ba}</UniqueIdentifier>
     </Filter>

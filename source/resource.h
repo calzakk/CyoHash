@@ -64,13 +64,25 @@
 #define IDC_MENU_SELECT_MATCHING_HASHES  2024
 #define IDC_MENU_RESET_COLUMNS           2025
 
+#define IDC_MENU_HASHFOLDER              2026
+#define IDC_FOLDER_PAUSE                 2027
+#define IDC_FOLDER_CANCEL                2028
+#define IDD_FOLDER_OPTIONS               111
+#define IDD_FOLDER_DETAILS               112
+#define IDC_FOLDER_DETAILS               2029
+#define IDC_FOLDER_ISSUES                1038
+#define IDC_FOLDER_RECURSIVE             1034
+#define IDC_FOLDER_HIDDEN                1035
+#define IDC_FOLDER_SYSTEM                1036
+#define IDC_FOLDER_EMPTY                 1037
+
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        111
-#define _APS_NEXT_COMMAND_VALUE         2026
-#define _APS_NEXT_CONTROL_VALUE         1034
+#define _APS_NEXT_RESOURCE_VALUE        113
+#define _APS_NEXT_COMMAND_VALUE         2030
+#define _APS_NEXT_CONTROL_VALUE         1039
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

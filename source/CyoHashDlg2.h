@@ -29,6 +29,11 @@
 
 #include "Resource.h"
 #include "Messages.h"
+#include "FolderScan.h"
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 //////////////////////////////////////////////////////////////////////
 
@@ -51,6 +56,11 @@ BEGIN_MSG_MAP( CyoHashDlg2 )
     MESSAGE_HANDLER( WM_TIMER, OnLayoutTimer )
     MESSAGE_HANDLER( WM_DROPFILES, OnDropFiles )
     MESSAGE_HANDLER( WM_CLOSE, OnClose )
+    MESSAGE_HANDLER( WM_APP + 1, OnPipeRequest )
+    COMMAND_ID_HANDLER( IDC_MENU_HASHFOLDER, OnMenuHashFolder )
+    COMMAND_ID_HANDLER( IDC_FOLDER_PAUSE, OnFolderControl )
+    COMMAND_ID_HANDLER( IDC_FOLDER_CANCEL, OnFolderControl )
+    COMMAND_ID_HANDLER( IDC_FOLDER_DETAILS, OnFolderDetails )
     COMMAND_HANDLER( IDCANCEL, BN_CLICKED, OnClickedCancel )
     // Custom Messages
     MESSAGE_HANDLER( WM_HASHING_STARTED, OnHashingStarted )
@@ -160,6 +170,7 @@ private:
         ULONGLONG fileSize;
         FILETIME hashStartedUtc;
         FILETIME hashedUtc;
+        std::shared_ptr<folders::Summary> scan;
         bool splitHash;
         bool paused;
         bool completed;
@@ -207,6 +218,24 @@ private:
     int m_columnWidths[3];
     IntVector m_matchingHighlightKeys;
 
+    std::thread m_scanWorker;
+    std::mutex m_scanMutex;
+    std::condition_variable m_scanChanged;
+    bool m_scanPaused = false, m_scanCancelled = false, m_scanDone = false;
+    std::deque<folders::FileResult> m_scanResults;
+    std::deque<std::pair<CStringW, CStringW>> m_pipeRequests;
+    CStringW m_scanStatus;
+    CWindow m_scanLabel, m_scanPauseButton, m_scanCancelButton, m_scanDetailsButton;
+    std::shared_ptr<folders::Summary> m_scan;
+    std::vector<std::shared_ptr<folders::Summary>> m_finishedScans;
+    bool StartFolderScan(std::vector<std::wstring> roots, LPCWSTR algorithm, bool recursive);
+    void UpdateFolderScan();
+    void StopFolderScan();
+    LRESULT OnMenuHashFolder(WORD, WORD, HWND, BOOL&);
+    LRESULT OnFolderControl(WORD, WORD, HWND, BOOL&);
+    LRESULT OnFolderDetails(WORD, WORD, HWND, BOOL&);
+    LRESULT OnPipeRequest(UINT, WPARAM, LPARAM, BOOL&);
+
     // Implementation
     void ReadLastSettings();
     void InitList();
@@ -232,8 +261,6 @@ private:
     void PipeThread();
     bool BeginHashing( LPCWSTR pathname, LPCWSTR algorithm );
     void BeginHashingFile( LPCWSTR pathname, LPCWSTR algorithm );
-    void CountFilesToHash( const CStringW& path, bool recurse, int& numFiles, int& numFolders );
-    void FindFilesToHash( const CStringW& path, bool recurse, LPCWSTR algorithm );
     void SortList();
     static int CALLBACK StaticCompareFunc( LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort );
     int CompareFunc( LPARAM lParam1, LPARAM lParam2 );

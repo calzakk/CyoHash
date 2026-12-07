@@ -1,4 +1,4 @@
-﻿//////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////
 // CyoHashDlg2.cpp - part of the CyoHash application
 //
 // Copyright (c) Graham Bull. All rights reserved.
@@ -121,6 +121,7 @@ CyoHashDlg2::CyoHashDlg2( LPCWSTR pipeName, HANDLE dialogReadyEvent, LPCWSTR pat
 
 CyoHashDlg2::~CyoHashDlg2()
 {
+    StopFolderScan();
     if (m_hMainMenu != NULL)
     {
         ::SetMenu( m_hWnd, NULL );
@@ -149,12 +150,14 @@ CyoHashDlg2::~CyoHashDlg2()
     for (POSITION pos = m_hashData.GetStartPosition(); pos != NULL; )
     {
         HashMap::CPair* pair = m_hashData.GetNext( pos );
-        ::SetEvent( pair->m_value.cancelEvent );
+        if (!pair->m_value.thread)
+            continue;
         if (::WaitForSingleObject( pair->m_value.thread, 5000 ) != WAIT_OBJECT_0)
         {
             //::OutputDebugStringW( L"ERROR: WaitForSingleObject failed\n" );
             //throw;
         }
+        ::CloseHandle( pair->m_value.thread );
         ::CloseHandle( pair->m_value.pauseEvent );
         ::CloseHandle( pair->m_value.resumeEvent );
         ::CloseHandle( pair->m_value.cancelEvent );
@@ -196,7 +199,7 @@ LRESULT CyoHashDlg2::OnInitDialog( UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 
     ReadLastSettings();
 
-    SetWindowTextW( L"CyoHash v2.6.1" );
+    SetWindowTextW( L"CyoHash v2.7.0" );
     if (m_hMainMenu != NULL)
         ::SetMenu( m_hWnd, m_hMainMenu );
 
@@ -210,6 +213,17 @@ LRESULT CyoHashDlg2::OnInitDialog( UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
     }
 
     InitList();
+    m_scanLabel = ::CreateWindowW(L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
+        0, 0, 0, 0, m_hWnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+    m_scanPauseButton = ::CreateWindowW(L"BUTTON", L"Pause", WS_CHILD | WS_TABSTOP,
+        0, 0, 0, 0, m_hWnd, reinterpret_cast<HMENU>(IDC_FOLDER_PAUSE), ::GetModuleHandleW(nullptr), nullptr);
+    m_scanCancelButton = ::CreateWindowW(L"BUTTON", L"Cancel scan", WS_CHILD | WS_TABSTOP,
+        0, 0, 0, 0, m_hWnd, reinterpret_cast<HMENU>(IDC_FOLDER_CANCEL), ::GetModuleHandleW(nullptr), nullptr);
+    m_scanDetailsButton = ::CreateWindowW(L"BUTTON", L"Scan details...", WS_CHILD | WS_TABSTOP,
+        0, 0, 0, 0, m_hWnd, reinterpret_cast<HMENU>(IDC_FOLDER_DETAILS), ::GetModuleHandleW(nullptr), nullptr);
+    for (HWND control : {m_scanLabel.m_hWnd, m_scanPauseButton.m_hWnd, m_scanCancelButton.m_hWnd,
+        m_scanDetailsButton.m_hWnd})
+        ::SendMessageW(control, WM_SETFONT, SendMessage(WM_GETFONT), FALSE);
 
     if (m_lastX >= 0 && m_lastY >= 0 && m_lastWidth > 0 && m_lastHeight > 0)
         MoveWindow(m_lastX, m_lastY, m_lastWidth, m_lastHeight);
@@ -255,9 +269,10 @@ LRESULT CyoHashDlg2::OnDropFiles( UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL&
     UINT count = ::DragQueryFileW( hDrop, 0xFFFFFFFF, NULL, 0 );
     for (UINT i = 0; i < count; ++i)
     {
-        wchar_t szPathname[ MAX_PATH ];
-        ::DragQueryFileW( hDrop, i, szPathname, MAX_PATH );
-        m_droppedFiles.AddTail( szPathname );
+        const UINT length = ::DragQueryFileW(hDrop, i, nullptr, 0);
+        std::vector<wchar_t> path(length + 1);
+        if (::DragQueryFileW(hDrop, i, path.data(), length + 1))
+            m_droppedFiles.AddTail(CStringW(path.data()));
     }
 
     POINT point = { 0 };
@@ -424,7 +439,7 @@ LRESULT CyoHashDlg2::OnHashingCancelled( UINT uMsg, WPARAM wParam, LPARAM lParam
 
     int item = FindItem( key );
 
-    ListView_SetItemText( m_listWnd, item, 2, L"Cancelled" );
+    ListView_SetItemText( m_listWnd, item, 2, lParam ? L"Hash failed" : L"Cancelled" );
 
     bHandled = TRUE;
     return 0;
@@ -678,6 +693,7 @@ LRESULT CyoHashDlg2::OnMenuClear(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL&
 LRESULT CyoHashDlg2::OnMenuClearAll( WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& bHandled )
 {
     SafeClearAll();
+    m_finishedScans.clear();
 
     bHandled = TRUE;
     return 0;
@@ -732,6 +748,20 @@ LRESULT CyoHashDlg2::OnMenuExportForensicPdf( WORD wNotifyCode, WORD wID, HWND h
 {
     IntVector items = GetSelectedItems();
     std::vector<ForensicHashReportData> reportItems;
+    std::vector<std::shared_ptr<folders::Summary>> scans;
+    if (items.empty() && (m_scanWorker.joinable() || !m_finishedScans.empty()))
+    {
+        if (m_scanWorker.joinable())
+        {
+            MessageBox(L"Finish or cancel the current folder scan before exporting all folder results.",
+                L"CyoHash - Forensic Report", MB_ICONINFORMATION);
+            return 0;
+        }
+        scans = m_finishedScans;
+        for (int item : GetAllItems())
+            if (SafeGetHashData(GetItemKey(item)).scan)
+                items.push_back(item);
+    }
 
     {
         CComCritSecLock<CComCriticalSection> lock( m_sync );
@@ -741,6 +771,15 @@ LRESULT CyoHashDlg2::OnMenuExportForensicPdf( WORD wNotifyCode, WORD wID, HWND h
             HashData hashData = SafeGetHashData( key );
             if (!hashData.completed)
                 continue;
+
+            if (hashData.scan && hashData.scan == m_scan && m_scanWorker.joinable())
+            {
+                MessageBox(L"Finish or cancel the selected folder scan before exporting its PDF.",
+                    L"CyoHash - Forensic Report", MB_ICONINFORMATION);
+                return 0;
+            }
+            if (hashData.scan && std::find(scans.begin(), scans.end(), hashData.scan) == scans.end())
+                scans.push_back(hashData.scan);
 
             ForensicHashReportData data;
             data.pathname = hashData.pathname;
@@ -754,13 +793,18 @@ LRESULT CyoHashDlg2::OnMenuExportForensicPdf( WORD wNotifyCode, WORD wID, HWND h
         }
     }
 
-    if (reportItems.empty())
+    if (reportItems.empty() && scans.empty())
     {
         ::MessageBoxW( m_hWnd, L"Select one or more completed hash results before exporting a forensic PDF.",
             L"CyoHash - Forensic Report", MB_OK | MB_ICONINFORMATION );
         bHandled = TRUE;
         return 0;
     }
+
+    std::stable_sort(scans.begin(), scans.end(), [](const auto& first, const auto& second)
+    {
+        return CompareFileTime(&first->start, &second->start) < 0;
+    });
 
     ForensicReportDlg details;
     if (details.DoModal( m_hWnd ) != IDOK)
@@ -862,7 +906,8 @@ LRESULT CyoHashDlg2::OnMenuExportForensicPdf( WORD wNotifyCode, WORD wID, HWND h
             if (SUCCEEDED(item->GetDisplayName( SIGDN_FILESYSPATH, &path )))
             {
                 CStringW error;
-                if (pdfreport::SaveForensicHashReportBatch( path, reportItems, error ))
+                if (pdfreport::SaveForensicHashReportBatch(path, reportItems, error, scans,
+                    details.caseName, details.examiner, details.evidenceItem, details.suppressUserProfile))
                 {
                     CStringW message;
                     message.Format( L"Forensic hash report exported successfully.\n\n%u hash result(s) included.",
@@ -1201,6 +1246,14 @@ void CyoHashDlg2::ResizeList()
     if (!m_listWnd.IsWindow()) return;
     RECT rect = { 0 };
     ::GetClientRect( m_hWnd, &rect );
+    if (m_scan)
+    {
+        rect.bottom = max(0, rect.bottom - 48);
+        m_scanLabel.MoveWindow(6, rect.bottom + 3, max(0, rect.right - 178), 42);
+        m_scanPauseButton.MoveWindow(max(0, rect.right - 168), rect.bottom + 10, 70, 26);
+        m_scanCancelButton.MoveWindow(max(0, rect.right - 92), rect.bottom + 10, 86, 26);
+        m_scanDetailsButton.MoveWindow(max(0, rect.right - 118), rect.bottom + 10, 112, 26);
+    }
     m_listWnd.MoveWindow( &rect );
     ::RedrawWindow(m_listWnd, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
@@ -1232,15 +1285,8 @@ void CyoHashDlg2::ResetColumnWidths()
 
 CStringW CyoHashDlg2::GetDirectoryPath( const CStringW& pathname ) const
 {
-    CStringW directory( pathname );
-    wchar_t* buffer = directory.GetBuffer( MAX_PATH );
-    if (!::PathRemoveFileSpecW( buffer ))
-    {
-        directory.ReleaseBuffer();
-        return CStringW();
-    }
-    directory.ReleaseBuffer();
-    return directory;
+    const int slash = pathname.ReverseFind(L'\\');
+    return slash < 0 ? CStringW() : pathname.Left(slash == 2 && pathname[1] == L':' ? slash + 1 : slash);
 }
 
 bool CyoHashDlg2::IsCrossPathDuplicate( int key )
@@ -1312,6 +1358,14 @@ void CyoHashDlg2::ClearSelectedItems()
         HashData hashData = SafeGetHashData( key );
         if (hashData.completed || hashData.cancelled)
         {
+            CComCritSecLock<CComCriticalSection> lock(m_sync);
+            if (hashData.thread)
+            {
+                ::CloseHandle(hashData.thread);
+                ::CloseHandle(hashData.pauseEvent);
+                ::CloseHandle(hashData.resumeEvent);
+                ::CloseHandle(hashData.cancelEvent);
+            }
             m_hashData.RemoveKey( key );
             ListView_DeleteItem( m_listWnd, *i );
         }
@@ -1418,13 +1472,17 @@ void CyoHashDlg2::ShowPopupMenu( int x, int y )
     ::TrackPopupMenu( hSubMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, x, y, 0, m_hWnd, NULL );
 }
 
-void CyoHashDlg2::HashDroppedFiles( LPCWSTR algorithm )
+void CyoHashDlg2::HashDroppedFiles(LPCWSTR algorithm)
 {
-    for (POSITION pos = m_droppedFiles.GetHeadPosition(); pos != NULL; )
+    CStringW paths;
+    POSITION position = m_droppedFiles.GetHeadPosition();
+    while (position)
     {
-        CStringW pathname = m_droppedFiles.GetNext( pos );
-        BeginHashing( pathname, algorithm );
+        if (!paths.IsEmpty())
+            paths += L"|";
+        paths += m_droppedFiles.GetNext(position);
     }
+    BeginHashing(paths, algorithm);
 }
 
 DWORD WINAPI CyoHashDlg2::StaticPipeThread( LPVOID param )
@@ -1448,133 +1506,56 @@ void CyoHashDlg2::OnPipeReady()
 
 void CyoHashDlg2::OnMessageReceived( LPBYTE start, DWORD length )
 {
-    wchar_t* begin = (wchar_t*)start;
-    wchar_t* end = (wchar_t*)(start + length);
-    wchar_t* pos = begin;
-    for (; pos < end; ++pos)
+    if (length % sizeof(wchar_t))
+        return;
+    const auto begin = reinterpret_cast<const wchar_t*>(start);
+    CStringW request(begin, length / sizeof(wchar_t));
+    const int separator = request.Find(L'\n');
+    if (separator < 0)
+        return;
     {
-        if (*pos == L'\n')
-            break;
+        std::lock_guard<std::mutex> lock(m_scanMutex);
+        m_pipeRequests.emplace_back(request.Left(separator), request.Mid(separator + 1));
     }
-    if (pos == end)
-        return; //no newline found :(
-
-    *pos = L'\x0';
-    CStringW pathname = begin;
-    CStringW algorithm = (pos + 1);
-
-    ShowWindow( SW_RESTORE );
-    SetWindowPos(HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    if (!m_alwaysOnTop)
-        SetWindowPos(HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-
-    BeginHashing( pathname, algorithm );
+    PostMessage(WM_APP + 1);
 }
 
-bool CyoHashDlg2::BeginHashing( LPCWSTR pathname, LPCWSTR algorithm )
+LRESULT CyoHashDlg2::OnPipeRequest(UINT, WPARAM, LPARAM, BOOL&)
 {
-    CStringW str = pathname;
+    std::pair<CStringW, CStringW> request;
+    {
+        std::lock_guard<std::mutex> lock(m_scanMutex);
+        if (m_pipeRequests.empty())
+            return 0;
+        request = std::move(m_pipeRequests.front());
+        m_pipeRequests.pop_front();
+    }
+    ShowWindow(SW_RESTORE);
+    ::SetForegroundWindow(m_hWnd);
+    BeginHashing(request.first, request.second);
+    return 0;
+}
+
+bool CyoHashDlg2::BeginHashing(LPCWSTR pathname, LPCWSTR algorithm)
+{
+    CStringW paths(pathname);
+    CStringW mode(algorithm);
+    const bool folderCommand = mode == L"/FOLDER" || mode == L"/FOLDER-RECURSIVE";
+    std::vector<std::wstring> roots;
     int start = 0;
-    while (true)
+    for (CStringW path = paths.Tokenize(L"|", start); !path.IsEmpty();
+         path = paths.Tokenize(L"|", start))
     {
-        CStringW curr = str.Tokenize( L"|", start );
-        if (start < 0)
-            break;
-
-        if (::PathIsDirectoryW(curr))
-        {
-            wchar_t szCompactPath[49];
-            ::PathCompactPathExW(szCompactPath, curr, _countof(szCompactPath), 0);
-            std::wostringstream title;
-            title << L"CyoHash - " << szCompactPath;
-
-            bool recurse = false;
-            const int MaxFilesWithoutConfirmation = 50;
-
-            int numFiles = 0, numFolders = 0;
-            CountFilesToHash(curr, false, numFiles, numFolders);
-
-            if (numFiles == 0)
-            {
-                ::MessageBoxW(m_hWnd, L"There are no files in this folder!", title.str().c_str(), MB_OK);
-                return false;
-            }
-
-            if (numFolders >= 1)
-            {
-                int res = ::MessageBoxW(m_hWnd, L"Do you want to hash all files in all subfolders?", title.str().c_str(), MB_YESNO | MB_DEFBUTTON2 | MB_ICONEXCLAMATION);
-                if (res == IDYES)
-                {
-                    numFiles = numFolders = 0;
-                    CountFilesToHash(curr, recurse = true, numFiles, numFolders);
-                }
-            }
-
-            if (numFiles > MaxFilesWithoutConfirmation)
-            {
-                std::wostringstream msg;
-                msg << numFiles << L" files have been found.\n\nDo you want to hash them all?";
-                int res = ::MessageBoxW(m_hWnd, msg.str().c_str(), title.str().c_str(), MB_YESNO | MB_DEFBUTTON2 | MB_ICONEXCLAMATION);
-                if (res != IDYES)
-                    return false;
-            }
-
-            FindFilesToHash(curr, recurse, algorithm);
-        }
+        const DWORD attributes = folderCommand ? INVALID_FILE_ATTRIBUTES :
+            GetFileAttributesW(folders::ExtendedPath(path.GetString()).c_str());
+        if (folderCommand || (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)))
+            roots.emplace_back(path.GetString());
         else
-        {
-            BeginHashingFile(curr, algorithm);
-        }
+            BeginHashingFile(path, algorithm);
     }
-
+    if (!roots.empty())
+        StartFolderScan(std::move(roots), folderCommand ? L"SHA256" : algorithm, mode == L"/FOLDER-RECURSIVE");
     return true;
-}
-
-void CyoHashDlg2::CountFilesToHash(const CStringW& path, bool recurse, int& numFiles, int& numFolders)
-{
-    WIN32_FIND_DATAW fd = { 0 };
-    HANDLE hSearch = ::FindFirstFileW(path + L"\\*.*", &fd);
-    if (hSearch != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            if ((std::wcscmp(fd.cFileName, L".") != 0)
-                && (std::wcscmp(fd.cFileName, L"..") != 0))
-            {
-                if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-                    ++numFiles;
-                else
-                {
-                    ++numFolders;
-                    if (recurse)
-                        CountFilesToHash(path + L'\\' + fd.cFileName, recurse, numFiles, numFolders);
-                }
-            }
-        } while (::FindNextFileW(hSearch, &fd));
-        ::FindClose(hSearch);
-    }
-}
-
-void CyoHashDlg2::FindFilesToHash(const CStringW& path, bool recurse, LPCWSTR algorithm)
-{
-    WIN32_FIND_DATAW fd = { 0 };
-    HANDLE hSearch = ::FindFirstFileW(path + L"\\*.*", &fd);
-    if (hSearch != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            if ((std::wcscmp(fd.cFileName, L".") != 0)
-                && (std::wcscmp(fd.cFileName, L"..") != 0))
-            {
-                CString fullPathname = (path + L'\\' + fd.cFileName);
-                if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-                    BeginHashingFile(fullPathname, algorithm);
-                else if (recurse)
-                    FindFilesToHash(fullPathname, recurse, algorithm);
-            }
-        } while (::FindNextFileW(hSearch, &fd));
-        ::FindClose(hSearch);
-    }
 }
 
 void CyoHashDlg2::BeginHashingFile(LPCWSTR pathname, LPCWSTR algorithm)
@@ -1593,6 +1574,7 @@ void CyoHashDlg2::BeginHashingFile(LPCWSTR pathname, LPCWSTR algorithm)
         //::OutputDebugStringW( L"ERROR: WaitForSingleObject failed\n" );
         throw;
     }
+    ::CloseHandle(readyEvent);
 }
 
 DWORD WINAPI CyoHashDlg2::StaticHashThread( LPVOID param )
@@ -1612,29 +1594,9 @@ void CyoHashDlg2::HashThread( ThreadData* data )
 
     HashData hashData = SafeGetHashData( key );
 
-    CStringW algorithm = hashData.algorithm;
-    algorithm.MakeUpper();
-
-    std::auto_ptr< IHasher > hasher;
-    if (algorithm == _T("MD5"))
-        hasher = std::auto_ptr< IHasher >( new MD5Hasher );
-    else if (algorithm == _T("SHA1"))
-        hasher = std::auto_ptr< IHasher >( new SHAHasher( sha1hash, true ));
-    else if (algorithm == _T("SHA1-BASE32"))
-        hasher = std::auto_ptr< IHasher >( new SHAHasher( sha1hash, false ));
-    else if (algorithm == _T("SHA256"))
-        hasher = std::auto_ptr< IHasher >( new SHAHasher( sha256hash, true ));
-    else if (algorithm == _T("SHA384"))
-        hasher = std::auto_ptr< IHasher >( new SHAHasher( sha384hash, true ));
-    else if (algorithm == _T("SHA512"))
-        hasher = std::auto_ptr< IHasher >( new SHAHasher( sha512hash, true ));
-    else if (algorithm == _T("CRC32"))
-        hasher = std::auto_ptr< IHasher >( new CRC32Hasher );
-    else
-        throw std::runtime_error( "Invalid algorithm" );
-
     try
     {
+        auto hasher = CreateHasher(hashData.algorithm);
         hasher->Init();
 
         DWORD dwBufferSize = (1024 * 1024);
@@ -1644,12 +1606,14 @@ void CyoHashDlg2::HashThread( ThreadData* data )
         // Hash file...
         ULARGE_INTEGER hashedFileSize = { 0 };
         {
-            HANDLE hFile = ::CreateFileW( hashData.pathname, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL );
+            HANDLE hFile = ::CreateFileW( folders::ExtendedPath(hashData.pathname.GetString()).c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL );
             utils::ensure< std::runtime_error >( hFile != INVALID_HANDLE_VALUE );
             utils::AutoCloseHandle closeFile( hFile );
 
             ULARGE_INTEGER totalsize = { 0 };
-            totalsize.LowPart = ::GetFileSize( hFile, &totalsize.HighPart );
+            LARGE_INTEGER fileLength = {};
+            utils::ensure<std::runtime_error>(::GetFileSizeEx(hFile, &fileLength) != FALSE);
+            totalsize.QuadPart = fileLength.QuadPart;
             hashedFileSize = totalsize;
             double dTotalSize = static_cast< double >( totalsize.QuadPart );
 
@@ -1703,7 +1667,9 @@ void CyoHashDlg2::HashThread( ThreadData* data )
 
                 // Read block...
                 DWORD dwBytesRead = 0;
-                ::ReadFile( hFile, pBuffer, blockSize.LowPart, &dwBytesRead, NULL );
+                utils::ensure<std::runtime_error>(
+                    ::ReadFile(hFile, pBuffer, blockSize.LowPart, &dwBytesRead, NULL) &&
+                    dwBytesRead == blockSize.LowPart);
 
                 // Hash block...
                 hasher->HashBlock( pBuffer, blockSize.LowPart );
@@ -1737,12 +1703,10 @@ void CyoHashDlg2::HashThread( ThreadData* data )
 
         PostMessage( WM_HASHING_COMPLETED, (WPARAM)key );
     }
-    catch (const std::exception& /*err*/)
+    catch (const std::exception&)
     {
-        /*if (err.what() != NULL && *err.what() != '\x0')
-            ::MessageBoxA( pDlg->m_hWnd, err.what(), "CyoHash", MB_OK | MB_ICONERROR );
-        else
-            ::MessageBoxA( pDlg->m_hWnd, "Unspecified error", "CyoHash", MB_OK | MB_ICONERROR );*/
+        SafeSetCancelled(key);
+        PostMessage(WM_HASHING_CANCELLED, key, 1);
     }
 }
 
@@ -1881,6 +1845,8 @@ int CyoHashDlg2::SafeCreateHashData( LPCWSTR pathname, LPCWSTR algorithm )
     HashData& hashData = m_hashData[ m_nextKey ];
     hashData.pathname = pathname;
     hashData.algorithm = algorithm;
+    hashData.scan.reset();
+    hashData.thread = NULL;
     hashData.fileSize = 0;
     ::ZeroMemory( &hashData.hashStartedUtc, sizeof(hashData.hashStartedUtc) );
     ::ZeroMemory( &hashData.hashedUtc, sizeof(hashData.hashedUtc) );
@@ -1958,6 +1924,13 @@ void CyoHashDlg2::SafeClearAll()
         HashData& hashData = pair->m_value;
         if (hashData.completed || hashData.cancelled)
         {
+            if (hashData.thread)
+            {
+                ::CloseHandle(hashData.thread);
+                ::CloseHandle(hashData.pauseEvent);
+                ::CloseHandle(hashData.resumeEvent);
+                ::CloseHandle(hashData.cancelEvent);
+            }
             m_hashData.RemoveAtPos( curr );
             int item = FindItem( key );
             ListView_DeleteItem( m_listWnd, item );
@@ -1967,21 +1940,27 @@ void CyoHashDlg2::SafeClearAll()
 
 void CyoHashDlg2::SafeJoinAll()
 {
-    CComCritSecLock<CComCriticalSection> lock( m_sync );
-
-    for (POSITION pos = m_hashData.GetStartPosition(); pos != NULL; )
+    std::vector<HANDLE> threads;
     {
-        HashMap::CPair* pair = m_hashData.GetNext( pos );
-        if (::WaitForSingleObject( pair->m_value.thread, 30000 ) != WAIT_OBJECT_0)
+        CComCritSecLock<CComCriticalSection> lock(m_sync);
+        for (POSITION pos = m_hashData.GetStartPosition(); pos != NULL;)
         {
-            //::OutputDebugStringW( L"ERROR: WaitForSingleObject failed\n" );
-            throw;
+            auto entry = m_hashData.GetNext(pos);
+            if (entry->m_value.thread)
+                threads.push_back(entry->m_value.thread);
         }
     }
+    for (HANDLE thread : threads)
+        ::WaitForSingleObject(thread, INFINITE);
 }
 
 LRESULT CyoHashDlg2::OnLayoutTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
 {
+    if (timer == 2)
+    {
+        UpdateFolderScan();
+        return 0;
+    }
     if (timer != 1) { handled = FALSE; return 0; }
     KillTimer(1);
     FitResults();
@@ -2014,7 +1993,7 @@ void CyoHashDlg2::FitResults()
     if (ListView_GetItemRect(m_listWnd, 0, &row, LVIR_BOUNDS))
         rowHeight = row.bottom - row.top;
     int rows = min(ListView_GetItemCount(m_listWnd), 30);
-    int height = header.bottom - header.top + max(3, rows) * rowHeight + ::GetSystemMetrics(SM_CYHSCROLL);
+    int height = (m_scan ? 48 : 0) + header.bottom - header.top + max(3, rows) * rowHeight + ::GetSystemMetrics(SM_CYHSCROLL);
     dialoglayout::FitWindow(m_hWnd, max(client.right, width + ::GetSystemMetrics(SM_CXVSCROLL)),
         max(client.bottom, height));
 }

@@ -32,8 +32,8 @@
 
 SetCompressor /SOLID /FINAL LZMA
 
-!define PRODUCT_VERSION 2.6.1
-!define FILE_VERSION    2.6.1.0
+!define PRODUCT_VERSION 2.7.0
+!define FILE_VERSION    2.7.0.0
 
 Name "CyoHash v${PRODUCT_VERSION}"
 OutFile "CyoHash-v${PRODUCT_VERSION}-Setup.exe"
@@ -102,10 +102,15 @@ Section "CyoHash" MainSection
         ExecWait 'regsvr32 -s "$INSTDIR\CyoHash.dll"'
     ${EndIf}
 
+    WriteRegStr HKLM "Software\Classes\Directory\shell\CyoHashFolder" "" "Hash files in this folder..."
+    WriteRegStr HKLM "Software\Classes\Directory\shell\CyoHashFolder\command" "" '"$INSTDIR\CyoHash.exe" "%1" /FOLDER'
+    WriteRegStr HKLM "Software\Classes\Directory\shell\CyoHashRecursive" "" "Hash files in this folder and subfolders..."
+    WriteRegStr HKLM "Software\Classes\Directory\shell\CyoHashRecursive\command" "" '"$INSTDIR\CyoHash.exe" "%1" /FOLDER-RECURSIVE'
+
     ; Include redistribution/license documentation with the binary release.
     File "..\LICENSE.TXT"
     File "..\README.TXT"
-    File "..\BUILD_NOTES_v2.6.1.txt"
+    File "..\BUILD_NOTES_v2.7.0.txt"
 
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\CyoHash" "DisplayName" "CyoHash"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\CyoHash" "DisplayVersion" "${PRODUCT_VERSION}"
@@ -227,13 +232,15 @@ ShowUninstDetails show
 !insertmacro MUI_UNPAGE_FINISH
 
 Section "Uninstall"
+    DeleteRegKey HKLM "Software\Classes\Directory\shell\CyoHashFolder"
+    DeleteRegKey HKLM "Software\Classes\Directory\shell\CyoHashRecursive"
     Delete "$INSTDIR\Uninstall.exe"
     ExecWait 'regsvr32 -s -u "$INSTDIR\CyoHash.dll"'
     Delete /REBOOTOK "$INSTDIR\CyoHash.dll"
     Delete /REBOOTOK "$INSTDIR\CyoHash.exe"
     Delete /REBOOTOK "$INSTDIR\LICENSE.TXT"
     Delete /REBOOTOK "$INSTDIR\README.TXT"
-    Delete /REBOOTOK "$INSTDIR\BUILD_NOTES_v2.6.1.txt"
+    Delete /REBOOTOK "$INSTDIR\BUILD_NOTES_v2.7.0.txt"
     RMDir /REBOOTOK "$INSTDIR"
 
     DeleteRegKey HKLM "Software\CyoHash"

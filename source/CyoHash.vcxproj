@@ -182,6 +182,8 @@
     <ClCompile Include="CyoHashDlg.cpp" />
     <ClCompile Include="CyoHashDlg2.cpp" />
     <ClCompile Include="Hasher.cpp" />
+    <ClCompile Include="FolderScan.cpp" />
+    <ClCompile Include="FolderScanUi.cpp" />
     <ClCompile Include="ForensicReportDlg.cpp" />
     <ClCompile Include="PdfReport.cpp" />
     <ClCompile Include="NamedPipeServer.cpp" />
@@ -200,6 +202,7 @@
     <ClInclude Include="CyoHashDlg.h" />
     <ClInclude Include="CyoHashDlg2.h" />
     <ClInclude Include="Hasher.h" />
+    <ClInclude Include="FolderScan.h" />
     <ClInclude Include="ForensicReportDlg.h" />
     <ClInclude Include="PdfReport.h" />
     <ClInclude Include="Messages.h" />

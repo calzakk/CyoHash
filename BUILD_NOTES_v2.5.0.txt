@@ -1,5 +1,5 @@
-Historical development notes; current release is v2.6.1.
-See BUILD_NOTES_v2.6.1.txt and install/BUILD_INSTALLER_v2.6.1.txt.
+Historical development notes; current development version is v2.7.0.
+See BUILD_NOTES_v2.7.0.txt and install/BUILD_INSTALLER_v2.7.0.txt.
 Earlier statements below describe incremental work, not the current build.
 
 CyoHash v2.5.0 - Forensic Reporting Update

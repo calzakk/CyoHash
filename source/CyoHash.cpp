@@ -50,14 +50,14 @@ int APIENTRY _tWinMain( HINSTANCE, HINSTANCE, LPTSTR, int )
 
             CStringW algUpper = strAlgorithm;
             algUpper.MakeUpper();
-            if (algUpper.Find( L"/ALG=" ) == 0)
+            if (algUpper == L"/FOLDER" || algUpper == L"/FOLDER-RECURSIVE")
+                strAlgorithm = algUpper;
+            else if (algUpper.Find( L"/ALG=" ) == 0)
                 strAlgorithm.Delete( 0, 5 );
         }
-        else
+        else if (__argc != 1)
         {
-            BrowseDlg dlg( strPathname, strAlgorithm );
-            if (dlg.DoModal() != IDOK)
-                return 1;
+            return 1;
         }
 
         const LPCWSTR c_pszPipeName = L"\\\\.\\pipe\\CyoHash-1392D898-DCE7-4B8A-A43F-4CDA7FD87297";

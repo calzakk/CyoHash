@@ -9,17 +9,15 @@ Project: https://github.com/JSPadilla
 
 ## Current Version
 
-**CyoHash v2.6.1**
+**CyoHash v2.7.0**
 
-### v2.6.1 changes
+Use **File > Hash Folder(s)** to select one or more folders, choose an algorithm, and optionally include subfolders. The installer adds **Hash files in this folder...** and **Hash files in this folder and subfolders...** to the Explorer folder menu. If Windows uses the compact context menu, open **Show more options**.
 
-- Results-table dividers align with the column-heading dividers, including horizontal scrolling.
-- Result columns and the results window grow to fit file paths and completed hashes.
-- Hash-detail, file-selection, and forensic metadata dialogs expand for their data within the monitor work area.
-- Long detail paths are selectable and scrollable. Text-field reflow preserves the selection and caret.
-- Application resources, shell extension, About dialog, PDF version labels/metadata, and installer identify version 2.6.1.
-- The x64 installer is named `CyoHash-v2.6.1-Setup.exe` and includes the current build notes.
-- See [BUILD_NOTES_v2.6.1.txt](BUILD_NOTES_v2.6.1.txt) and [installer build instructions](install/BUILD_INSTALLER_v2.6.1.txt).
+Folder scans include hidden and system entries and zero-byte files by default. They skip reparse points including junctions and symbolic links. The status area shows discovered, completed, and remaining files, errors, warnings, skips, and bytes. Remaining covers discovered files only. Pause and Cancel take effect between filesystem operations or read blocks. Cancel retains completed results. After the scan, use **Scan details** to review skipped paths, errors, and warnings.
+
+Completed rows support matching, sorting, recalculation, and CSV, JSON, or text export. Forensic PDF export includes scan roots in folder hierarchy order, settings, local start/end with UTC offsets, totals, and paginated exceptions. The report shows a combined scan summary and numbered file paths. When several scans are included, numbered scan sections follow the paths in two columns. The file hash table starts on page one if all hash rows fit there, or on a later page after the preceding sections. Skipped files and folders appear in separate tables by scan number at the end. Each table stays on one page when it fits and repeats its scan heading on continuation pages. Directory totals count enumerated folders from each selected root downward. File totals reconcile as Found minus Processed equals File Exceptions. A skip, failure, or modification warning contributes once per file even when a warning-bearing hash is available. With no rows selected, it includes all finished or cancelled folder scans since the results were last cleared and their remaining result rows. Selecting rows limits the report to those rows and the scans associated with them. The scan totals count all work in the included scans, including repeated files if scans overlap.
+
+See [build notes](BUILD_NOTES_v2.7.0.txt), [installer instructions](install/BUILD_INSTALLER_v2.7.0.txt), and the previous [v2.6.1 notes](BUILD_NOTES_v2.6.1.txt).
 
 ### Features retained from v2.6.0
 
@@ -51,7 +49,7 @@ The report includes:
 - Automatic pagination with repeating table headings and `Page X of Y` numbering.
 - User-configurable PDF table sorting by **File Name**, **File Size**, **Algorithm**, **Full Path Name**, and **Hash Value**.
 - Matching PDF rows are color-coded by **algorithm + hash value**. Every duplicate-hash group receives its own pastel background color, and the same group keeps the same color across report pages.
-- Source paths are listed immediately below **Report Generated** as numbered references (`Path 1`, `Path 2`, etc.). Each table row includes a compact **Path** indicator column containing the corresponding number.
+- Source paths appear as numbered references under **FILE PATHS**, with continuation pages as needed (`Path 1`, `Path 2`, etc.). Each table row includes a compact **Path** indicator column containing the corresponding number.
 - PDF table grid rules are redrawn after row highlighting with an explicit black stroke so highlighted rows retain consistent borders in Microsoft Edge and other PDF viewers.
 - The report header keeps **Examiner** directly beneath **Case Number/Name** and omits the redundant hash-algorithm summary because the algorithm is shown per file in the table.
 - Each PDF page includes a footer legend explaining that like-colored highlights identify matching hash values within the same algorithm.
@@ -71,23 +69,25 @@ This setting changes only the source path presented in the generated PDF. It doe
 
 ## Building
 
-The original project was developed with Microsoft Visual Studio 2017. The current source has been retargeted for the modern Visual Studio toolchain and Windows SDK used by the v2.6.1 build. The installer is built with NSIS.
+The original project was developed with Microsoft Visual Studio 2017. The current source has been retargeted for the modern Visual Studio toolchain and Windows SDK used by the v2.7.0 build. The installer is built with NSIS.
 
 ### 1. Build the solution
 
 Load `source\CyoHash.sln` in Visual Studio and build the desired configuration. The current release workflow uses **Release | x64** and builds the main application, shell extension, and installer plugin.
 
+Run the regression suite from an x64 Native Tools Command Prompt with **tests\run-folder-tests.cmd "<new scratch directory>"**.
+
 ### 2. Build the installer
 
 After building the solution, right-click `install\CyoHash.nsi` and select **Compile NSIS Script**, or open/drag the script into the NSIS compiler (MakeNSISW).
 
-The installer script targets x64 and, when compiled, produces `install\CyoHash-v2.6.1-Setup.exe`. The 2.6.1 setup binary is not yet built; see the installer build instructions for validation status. The solution maps the installer plugin to Release | Win32 because NSIS uses the 32-bit plugin; the application and Explorer shell extension are x64.
+The installer script targets x64 and, when compiled, produces `install\CyoHash-v2.7.0-Setup.exe`. The solution maps the installer plugin to Release | Win32 because NSIS uses the 32-bit plugin; the application and Explorer shell extension are x64.
 
 ## Usage
 
 After installing, access CyoHash by right-clicking a file in Windows Explorer and selecting a hash function from the CyoHash context menu. Completed results can be managed from the CyoHash results window using either the menu bar or the right-click context menu.
 
-For forensic PDF output, select one or more completed hash results and choose **Export Forensic PDF**. Enter the report metadata, optionally suppress the Windows user-profile name from displayed source paths, configure the PDF table sort order if desired, and select the destination PDF file.
+For forensic PDF output, choose **Export Forensic PDF**. Select completed rows first to limit the report, or leave the selection empty to report all retained folder scans. Enter the report metadata, optionally suppress the Windows user-profile name from displayed source paths, configure the PDF table sort order if desired, and select the destination PDF file.
 
 ## Original Project Information
 
